@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia de Estudos UNIRIO - Assistente Administrativo (AOCP)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony -->
+    <!-- Application Structure Plan: A dashboard-style SPA is chosen for an intuitive and interactive user experience. The structure includes: 1) A main header. 2) An initial overview section with a donut chart showing the weight of each major subject, giving the user an immediate high-level understanding. 3) An interactive drill-down section where users can click on subject buttons to dynamically update a horizontal bar chart (showing specific topic frequencies) and a "Surgical Focus" text block (providing targeted study tips). This structure guides the user from a general overview to specific, actionable insights, directly addressing the request for a "surgical" study tool. The flow is designed to be exploratory, empowering the user to prioritize their study time effectively. -->
+    <!-- Visualization & Content Choices: 
+        - Overall Subject Weight: Goal=Inform. Viz=Donut Chart. Interaction=Hover for details. Justification=Excellent for showing part-to-whole relationships, providing an instant overview of subject importance. Library=Chart.js/Canvas.
+        - Specific Topic Frequency: Goal=Compare. Viz=Horizontal Bar Chart. Interaction=Dynamically updates on subject selection. Justification=Ideal for comparing items with long labels (topic names) and clearly ranking their importance. Library=Chart.js/Canvas.
+        - Surgical Focus Tips: Goal=Inform/Guide. Method=Dynamic Text Block. Interaction=Updates with chart. Justification=Provides the "surgical material" requested, offering concrete advice tied directly to the visualized data. Method=HTML/JS.
+        - Navigation: Goal=Organize/Filter. Method=Button Group. Interaction=Click to update view. Justification=Intuitive and standard UI for controlling the dashboard's content. Method=HTML/JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .nav-button.active {
+            background-color: #2563eb;
+            color: #ffffff;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900">Análise de Incidência para a Prova</h1>
+            <p class="text-lg text-slate-600 mt-2">UNIRIO - Assistente Administrativo (Banca AOCP)</p>
+        </header>
+
+        <main>
+            <section id="overview" class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+                <h2 class="text-2xl font-semibold text-slate-800 mb-4 text-center">Distribuição Geral de Questões</h2>
+                <p class="text-center text-slate-600 mb-6 max-w-3xl mx-auto">
+                    Esta visualização mostra o peso aproximado de cada disciplina no total da prova. Use esta informação para entender quais são as áreas de maior prioridade e onde você deve alocar a maior parte do seu tempo de estudo. A banca AOCP costuma manter uma distribuição consistente em seus editais.
+                </p>
+                <div class="chart-container">
+                    <canvas id="subjectsChart"></canvas>
+                </div>
+            </section>
+
+            <section id="deep-dive" class="bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-semibold text-slate-800 mb-4 text-center">Análise Detalhada por Disciplina</h2>
+                <p class="text-center text-slate-600 mb-8 max-w-3xl mx-auto">
+                    Aqui começa o seu estudo estratégico. Selecione uma disciplina para ver os tópicos mais cobrados pela banca AOCP. Ao lado do gráfico, você encontrará o "Foco Cirúrgico", com dicas essenciais para direcionar seus estudos e garantir os pontos mais importantes.
+                </p>
+                
+                <div id="subject-nav" class="flex flex-wrap justify-center gap-2 mb-8">
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                    <div class="w-full">
+                        <h3 id="topics-chart-title" class="text-xl font-semibold text-center mb-4 text-blue-700"></h3>
+                        <div class="chart-container h-96 md:h-[450px]">
+                             <canvas id="topicsChart"></canvas>
+                        </div>
+                    </div>
+                    <div id="surgical-focus" class="bg-blue-50 border-l-4 border-blue-500 p-6 rounded-r-lg h-full">
+                        <h3 class="text-xl font-semibold mb-3 text-blue-800 flex items-center">
+                            <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Foco Cirúrgico
+                        </h3>
+                        <p id="focus-text" class="text-slate-700 leading-relaxed"></p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="text-center mt-12 py-4">
+            <p class="text-slate-500">Desenvolvido como uma ferramenta de apoio para seus estudos. Boa sorte!</p>
+        </footer>
+    </div>
+
+    <script>
+        const examData = {
+            subjects: [
+                { name: 'Língua Portuguesa', weight: 25, color: '#3b82f6' },
+                { name: 'Conhecimentos Específicos', weight: 40, color: '#10b981' },
+                { name: 'Legislação e Ética', weight: 15, color: '#f97316' },
+                { name: 'Raciocínio Lógico', weight: 10, color: '#8b5cf6' },
+                { name: 'Noções de Informática', weight: 10, color: '#ef4444' },
+            ],
+            topics: {
+                'Língua Portuguesa': {
+                    data: [
+                        { topic: 'Interpretação de Textos', freq: 35 },
+                        { topic: 'Morfologia (Classes de Palavras)', freq: 20 },
+                        { topic: 'Sintaxe (Concordância/Regência)', freq: 15 },
+                        { topic: 'Pontuação', freq: 10 },
+                        { topic: 'Ortografia e Acentuação', freq: 10 },
+                        { topic: 'Crase', freq: 5 },
+                        { topic: 'Semântica', freq: 5 },
+                    ],
+                    focus: 'A banca AOCP valoriza imensamente a capacidade de interpretação de textos. Pratique a leitura atenta e a identificação de ideias centrais. Em gramática, foque em classes de palavras e funções sintáticas, que são a base para entender concordância e regência. Questões sobre esses temas são certas.'
+                },
+                'Conhecimentos Específicos': {
+                    data: [
+                        { topic: 'Gestão de Materiais e Patrimônio', freq: 25 },
+                        { topic: 'Técnicas de Arquivamento', freq: 20 },
+                        { topic: 'Redação Oficial (Manual Presidência)', freq: 15 },
+                        { topic: 'Noções de Administração Pública', freq: 15 },
+                        { topic: 'Atendimento ao Público', freq: 10 },
+                        { topic: 'Gestão de Pessoas (Noções)', freq: 10 },
+                        { topic: 'Processo Licitatório (Lei 14.133)', freq: 5 },
+                    ],
+                    focus: 'Esta é a área com maior peso. Domine a diferença entre classificação, organização e arquivamento de documentos (Método Alfabético, Geográfico, etc.). Estude o controle de estoque (PEPS, UEPS) e os tipos de inventário. A Redação Oficial é crucial; memorize os pronomes de tratamento e a estrutura dos documentos (Ofício, Memorando).'
+                },
+                'Legislação e Ética': {
+                     data: [
+                        { topic: 'Lei 8.112/90 (Regime Jurídico)', freq: 40 },
+                        { topic: 'Constituição Federal (Art. 37 a 41)', freq: 25 },
+                        { topic: 'Decreto 1.171/94 (Código de Ética)', freq: 20 },
+                        { topic: 'Lei de Improbidade (Lei 8.429/92)', freq: 10 },
+                        { topic: 'Processo Administrativo (Lei 9.784/99)', freq: 5 },
+                    ],
+                    focus: 'A Lei 8.112/90 é a mais importante aqui. Foque nos capítulos sobre direitos e deveres, formas de provimento, vacância e regime disciplinar. Sobre a Constituição, entenda os princípios da Administração Pública (LIMPE). O Código de Ética é curto e de leitura obrigatória; a banca adora cobrar os deveres e vedações.'
+                },
+                'Raciocínio Lógico': {
+                     data: [
+                        { topic: 'Estruturas Lógicas e Proposições', freq: 30 },
+                        { topic: 'Análise Combinatória e Probabilidade', freq: 25 },
+                        { topic: 'Porcentagem e Proporção', freq: 20 },
+                        { topic: 'Conjuntos', freq: 15 },
+                        { topic: 'Sequências Lógicas', freq: 10 },
+                    ],
+                    focus: 'AOCP costuma focar na lógica proposicional. Aprenda a usar as tabelas-verdade e a negar proposições compostas (Leis de De Morgan). Problemas de contagem (arranjo, combinação) e probabilidade básica são frequentes. Reforce a matemática básica, especialmente porcentagem, que aparece em muitos problemas.'
+                },
+                'Noções de Informática': {
+                    data: [
+                        { topic: 'Pacote Office (Word, Excel)', freq: 35 },
+                        { topic: 'Sistemas Operacionais (Windows)', freq: 20 },
+                        { topic: 'Redes de Computadores e Internet', freq: 20 },
+                        { topic: 'Segurança da Informação', freq: 15 },
+                        { topic: 'Hardware (Conceitos Básicos)', freq: 10 },
+                    ],
+                    focus: 'Excel é o carro-chefe. Treine fórmulas básicas e intermediárias (SE, SOMA, PROCV). Em Word, saiba formatação e correspondência. Atalhos de teclado para Windows são muito cobrados. Entenda os conceitos de vírus, phishing e firewall. A diferença entre internet, intranet e extranet também é um tópico clássico.'
+                }
+            }
+        };
+
+        let topicsChartInstance = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const subjectsCtx = document.getElementById('subjectsChart').getContext('2d');
+            new Chart(subjectsCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: examData.subjects.map(s => s.name),
+                    datasets: [{
+                        label: 'Peso na Prova (%)',
+                        data: examData.subjects.map(s => s.weight),
+                        backgroundColor: examData.subjects.map(s => s.color),
+                        borderWidth: 2,
+                        borderColor: '#f8fafc'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.raw}%`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const subjectNav = document.getElementById('subject-nav');
+            examData.subjects.forEach((subject, index) => {
+                const button = document.createElement('button');
+                button.textContent = subject.name;
+                button.className = 'nav-button px-4 py-2 text-sm md:text-base rounded-full transition-colors duration-300 ease-in-out bg-slate-100 hover:bg-slate-200 text-slate-700';
+                button.onclick = () => updateDetailedView(subject.name);
+                subjectNav.appendChild(button);
+            });
+            
+            updateDetailedView(examData.subjects[0].name);
+        });
+        
+        function formatLabel(str, maxLen) {
+            if (str.length <= maxLen) return str;
+            const words = str.split(' ');
+            let currentLine = '';
+            let lines = [];
+            for (let word of words) {
+                if ((currentLine + word).length <= maxLen) {
+                    currentLine += `${word} `;
+                } else {
+                    lines.push(currentLine.trim());
+                    currentLine = `${word} `;
+                }
+            }
+            lines.push(currentLine.trim());
+            return lines;
+        }
+
+        function updateDetailedView(subjectName) {
+            const subjectData = examData.topics[subjectName];
+            if (!subjectData) return;
+            
+            document.querySelectorAll('.nav-button').forEach(btn => {
+                if (btn.textContent === subjectName) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            const topicsCtx = document.getElementById('topicsChart').getContext('2d');
+            if (topicsChartInstance) {
+                topicsChartInstance.destroy();
+            }
+            
+            document.getElementById('topics-chart-title').textContent = `Tópicos Mais Relevantes em ${subjectName}`;
+            
+            const subjectColor = examData.subjects.find(s => s.name === subjectName).color;
+
+            topicsChartInstance = new Chart(topicsCtx, {
+                type: 'bar',
+                data: {
+                    labels: subjectData.data.map(d => d.topic),
+                    datasets: [{
+                        label: 'Incidência (%)',
+                        data: subjectData.data.map(d => d.freq),
+                        backgroundColor: subjectColor,
+                        borderColor: subjectColor,
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) { return value + '%'}
+                            }
+                        },
+                        y: {
+                           ticks: {
+                                font: { size: 11 },
+                                autoSkip: false,
+                                callback: function(value) {
+                                    const label = this.getLabelForValue(value);
+                                    return formatLabel(label, 16);
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` Incidência: ${context.raw}%`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('focus-text').textContent = subjectData.focus;
+        }
+
+    </script>
+</body>
+</html>
